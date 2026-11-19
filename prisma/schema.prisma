@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Business {
+  id                String        @id @default(cuid())
+  slug              String        @unique
+  name              String
+  niche             String        // "dental" | "hvac" | "plumbing" | "roofing" | "medspa"
+  phone             String?       // Assigned Twilio US number
+  ownerEmail        String
+  ownerPhone        String?
+  avgJobValueUsd    Int           @default(850)
+  businessHours     String        @default("Mon-Fri 8:00 AM - 6:00 PM")
+  servicesJson      String
+  faqJson           String
+  greetingText      String
+  calendarUrl       String?
+  timezone          String        @default("America/Chicago")
+  workDaysJson      String        @default("[1,2,3,4,5]") // 0=Sun..6=Sat
+  openHour          Int           @default(9)
+  closeHour         Int           @default(17)
+  slotDurationMin   Int           @default(60)
+  calendarProvider  String        @default("builtin") // "builtin" | "ics" | "calcom"
+  icsFeedUrl        String?
+  calcomApiKey      String?
+  calcomEventTypeId Int?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  leads             Lead[]
+  callLogs          CallLog[]
+  appointments      Appointment[]
+}
+
+model Lead {
+  id             String        @id @default(cuid())
+  businessId     String
+  business       Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  callerPhone    String
+  callerName     String?
+  serviceNeeded  String?
+  urgency        String        @default("normal") // "emergency" | "soon" | "normal"
+  status         String        @default("new")    // "new" | "qualifying" | "booked" | "handed_off" | "lost"
+  estimatedValue Int           @default(0)
+  messages       Message[]
+  appointments   Appointment[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([businessId, callerPhone])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  leadId    String
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  direction String   // "outbound" | "inbound"
+  body      String
+  channel   String   @default("sms") // "sms" | "demo"
+  createdAt DateTime @default(now())
+}
+
+model CallLog {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  fromPhone  String
+  callStatus String   // "no-answer" | "busy" | "failed" | "completed" | "missed-demo"
+  twilioSid  String?
+  autoTexted Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
+
+model Appointment {
+  id                String   @id @default(cuid())
+  businessId        String
+  business          Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  leadId            String?
+  lead              Lead?    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  customerName      String
+  service           String
+  scheduledSlot     String
+  scheduledStartIso String?
+  externalBookingId String?
+  status            String   @default("confirmed") // "confirmed" | "blocked" | "cancelled"
+  createdAt         DateTime @default(now())
+
+  @@index([businessId, scheduledStartIso])
+}
